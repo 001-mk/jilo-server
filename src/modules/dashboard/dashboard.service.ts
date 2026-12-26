@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
+import { LRUCache } from 'lru-cache';
 import { DataSource, In } from 'typeorm';
 import {
   ModerationStatus,
@@ -45,16 +46,16 @@ export class DashboardService {
    * same numbers at once. A short per-process cache (with in-flight sharing) keeps a page load to
    * one set of queries instead of one per widget/tab. Failures are never cached.
    */
-  private readonly cache = new Map<string, { expires: number; value: Promise<unknown> }>();
+  private readonly cache = new LRUCache<string, Promise<unknown>>({ max: 500, ttl: DASHBOARD_CACHE_MS });
 
   private cached<T>(key: string, load: () => Promise<T>): Promise<T> {
-    const now = Date.now();
     const hit = this.cache.get(key);
-    if (hit && hit.expires > now) return hit.value as Promise<T>;
-    if (this.cache.size > 500) this.cache.clear();
+    if (hit) return hit as Promise<T>;
     const value = load();
-    this.cache.set(key, { expires: now + DASHBOARD_CACHE_MS, value });
-    value.catch(() => this.cache.delete(key));
+    this.cache.set(key, value);
+    value.catch(() => {
+      if (this.cache.peek(key) === value) this.cache.delete(key);
+    });
     return value;
   }
 

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { LRUCache } from 'lru-cache';
 import { RedisService } from './redis.service.js';
 
 const MEMORY_MAX_ENTRIES = 5_000;
@@ -12,7 +13,8 @@ const KEY_PREFIX = 'mogo:cache:';
 @Injectable()
 export class CacheService {
   private readonly logger = new Logger(CacheService.name);
-  private readonly memory = new Map<string, { value: unknown; expiresAt: number }>();
+  private readonly memory = new LRUCache<string, { value: unknown }>({ max: MEMORY_MAX_ENTRIES });
+  private readonly pending = new LRUCache<string, Promise<unknown>>({ max: MEMORY_MAX_ENTRIES });
 
   constructor(private readonly redis: RedisService) {}
 
@@ -27,16 +29,16 @@ export class CacheService {
         return undefined;
       }
     }
-    const entry = this.memory.get(key);
-    if (!entry) return undefined;
-    if (entry.expiresAt < Date.now()) {
-      this.memory.delete(key);
-      return undefined;
-    }
-    return entry.value as T;
+    return this.memory.get(key)?.value as T | undefined;
   }
 
-  async set(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+  set(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+    this.pending.delete(key);
+    return this.write(key, value, ttlSeconds);
+  }
+
+  private async write(key: string, value: unknown, ttlSeconds: number): Promise<void> {
+    if (ttlSeconds <= 0) return this.del(key);
     const client = this.redis.client;
     if (client) {
       await client
@@ -44,15 +46,12 @@ export class CacheService {
         .catch((err: Error) => this.logger.warn(`Cache write failed for ${key}: ${err.message}`));
       return;
     }
-    if (this.memory.size >= MEMORY_MAX_ENTRIES) {
-      // Map keeps insertion order: drop the oldest entry.
-      const oldest = this.memory.keys().next().value;
-      if (oldest !== undefined) this.memory.delete(oldest);
-    }
-    this.memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
+    this.memory.set(key, { value }, { ttl: ttlSeconds * 1000 });
   }
 
   async del(...keys: string[]): Promise<void> {
+    if (!keys.length) return;
+    for (const key of keys) this.pending.delete(key);
     const client = this.redis.client;
     if (client) {
       await client.del(...keys.map((k) => KEY_PREFIX + k)).catch(() => undefined);
@@ -61,12 +60,23 @@ export class CacheService {
     keys.forEach((k) => this.memory.delete(k));
   }
 
-  /** Returns the cached value or computes, stores and returns it. */
-  async wrap<T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> {
-    const hit = await this.get<T>(key);
-    if (hit !== undefined) return hit;
-    const value = await compute();
-    await this.set(key, value, ttlSeconds);
-    return value;
+  /** Share one lookup and computation per key within this process, including Redis reads. */
+  wrap<T>(key: string, ttlSeconds: number, compute: () => Promise<T>): Promise<T> {
+    const existing = this.pending.get(key);
+    if (existing) return existing as Promise<T>;
+
+    const load: Promise<T> = this.get<T>(key)
+      .then(async (hit) => {
+        if (hit !== undefined) return hit;
+        const value = await compute();
+        // An invalidation during the load must not repopulate a stale category tree or token.
+        if (this.pending.peek(key) === load) await this.write(key, value, ttlSeconds);
+        return value;
+      })
+      .finally(() => {
+        if (this.pending.peek(key) === load) this.pending.delete(key);
+      });
+    this.pending.set(key, load);
+    return load;
   }
 }

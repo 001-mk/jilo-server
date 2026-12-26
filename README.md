@@ -80,7 +80,7 @@ Transactional email (verification, password reset, order updates, vendor notices
 ```bash
 cp .env.example .env               # fill in secrets (generation commands are in the file)
 docker compose up -d               # local Postgres 18 + Redis (or point DATABASE_URL/REDIS_URL at your own)
-bun install
+bun install --frozen-lockfile
 bun run migration:run              # create the schema
 SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='a-long-unique-password' bun run seed:admin
 bun run start:dev                  # http://localhost:4000/api/v1 , Swagger at /api/v1/docs
@@ -90,9 +90,11 @@ The seed command creates a verified super admin only if there is no existing sup
 
 If your local DNS resolver cannot resolve a public Neon hostname, set `NEON_API_DNS_FALLBACK=true` in your local `.env` for the server and `NEON_CLI_DNS_FALLBACK=true` for seed and migration commands. New database connections then try Google Public DNS after a failed system lookup. Only the hostname is sent to the resolver. The fallback requires `sslmode=verify-full`, accepts optional `channel_binding`, and verifies TLS against the original hostname. Both options default to false. Restart the API after editing the settings.
 
-Use Node.js 22.12+ and Bun as the package manager. Vercel uses Node.js 22.x. Its build bundles Throttler and sanitize-html as ES modules in the deployment's installed dependencies, then checks that the app imports with Node's synchronous `require(ESM)` support disabled. Run the Vercel build in a disposable checkout because it replaces installed package entry points.
+Use Node.js 22.13 or later in the 22.x series and Bun 1.3.14. With nvm, run `nvm use` in the repository to select the tested Node.js version. Vercel uses Node.js 22.x. Its build bundles Throttler and sanitize-html as ES modules in the deployment's installed dependencies, then checks that the app imports with Node's synchronous `require(ESM)` support disabled. Run the Vercel build in a disposable checkout because it replaces installed package entry points.
 
 Run `bun run check` for type checking, linting, unit tests and a production build.
+
+Run `bun run test:http` for Supertest checks of the dashboard, JSON health endpoints, outage handling and recovery. These tests use a simulated database and start a temporary HTTP listener.
 
 For integration tests, use a separate test environment with disposable PostgreSQL and Redis instances. Set `DATABASE_URL` and `REDIS_URL` there, run `bun run migration:run`, then `bun run test:e2e`. The suite writes test records, uses a fake Razorpay service and generates temporary push keys. It rebuilds the app first because Nest needs compiled decorator metadata.
 
@@ -126,7 +128,7 @@ On a small managed plan, use the provider’s pooled PostgreSQL URL for the API 
 ## Performance
 
 - **Edge caching:** public catalog/content GETs send `Cache-Control: public, s-maxage=…, stale-while-revalidate` so Cloudflare serves them from its edge; everything else is `no-store`.
-- **Redis (optional):** shared rate limits and a read-through cache (category tree, courier serviceability, Shiprocket token). Without `REDIS_URL` both fall back to memory.
+- **Redis (optional):** shared rate limits and a read-through cache (category tree, courier serviceability, Shiprocket token). Without `REDIS_URL` both fall back to memory. The in-process data cache keeps up to 5,000 entries and evicts the least recently used first. Concurrent callers on the same instance share one lookup and computation per key, including when Redis is enabled.
 - **Database:** single-transaction checkout, GIN full-text index, composite indexes on every listing path, partial index for the active storefront, configurable pool (`DATABASE_POOL_MAX`), 15 s statement timeout.
 - **Horizontal scaling:** the API is stateless (sessions in Postgres, counters in Redis); run several containers behind Cloudflare. Cron jobs are safe on every instance because all state changes are conditional.
 

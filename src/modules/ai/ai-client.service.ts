@@ -93,16 +93,18 @@ export class AiClient {
         ...fallback(),
       });
       const refused = response.stop_reason === 'refusal';
+      const details = response.stop_details;
+      const category = (details && 'category' in details && details.category) || 'unknown';
       this.governance.record({
         feature,
         model: response.model ?? this.model,
         status: refused ? 'refused' : 'ok',
         usage: AiClient.usage(response.usage),
         latencyMs: Date.now() - started,
-        error: refused ? `declined: ${response.stop_details?.category ?? 'unknown'}` : undefined,
+        error: refused ? `declined: ${category}` : undefined,
       });
       if (refused) {
-        this.logger.warn(`AI request declined (${response.stop_details?.category ?? 'unknown'})`);
+        this.logger.warn(`AI request declined (${category})`);
         return null;
       }
       return (response.parsed_output as z.infer<T> | null) ?? null;
