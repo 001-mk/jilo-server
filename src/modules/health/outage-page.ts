@@ -29,7 +29,7 @@ small{display:block;color:#616978;margin-top:18px;font-size:14px}
 <path d="M108 24v10m-24-3 7 8m41-8-7 8m-17 59v10m-17-15-7 8m41-8 7 8" stroke="#e56800"/>
 </svg>
 <h1>We’ll be back soon</h1>
-<p>We can’t reach the store right now. We’ll take you there as soon as the connection returns.</p>
+<p>The server is temporarily unavailable. This page will update automatically when the connection returns.</p>
 <a href="/">Try again</a>
 <small>Checking again every 10 seconds</small>
 </main></body></html>`;

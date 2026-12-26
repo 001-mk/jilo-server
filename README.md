@@ -100,7 +100,7 @@ After changing an entity, run `bun run migration:generate`, review the generated
 
 `DATABASE_POOL_MAX` applies per API process and defaults to 5. With `VERCEL=1`, the API caps each pool at 2 and expires idle connections after 5 seconds. Other processes use a 30-second idle timeout. All pools can shrink to zero.
 
-If PostgreSQL runs out of ordinary connection slots (SQLSTATE `53300`) during startup, the API keeps serving liveness, returns HTTP 503 for readiness and API calls, and shows the retry page at `/`. Incoming requests share a single reconnect attempt after a 5-second cooldown. Once connected, the root redirects to `WEB_APP_URL`.
+If PostgreSQL runs out of ordinary connection slots (SQLSTATE `53300`) during startup, the API keeps serving liveness, returns HTTP 503 for readiness and API calls, and shows the retry page at `/`. Incoming requests share a single reconnect attempt after a 5-second cooldown. When ready, `GET /` returns HTTP 200 with `{"status":"ok"}` on the server domain. The root never redirects to `WEB_APP_URL`. Set that variable to the public storefront URL in production for customer links in emails and messages.
 
 On a small managed plan, use the provider’s pooled PostgreSQL URL for the API if available. Budget for all active instances, other clients and maintenance. Run migrations separately using a direct database connection.
 

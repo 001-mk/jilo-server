@@ -104,7 +104,7 @@ async function bootstrap() {
 
   app.use(databaseStartup(app.get(DataSource), config.apiPrefix));
   const health = app.get(HealthController);
-  app.getHttpAdapter().getInstance().get('/', serverPage(() => health.ready(), config.webAppUrl));
+  app.getHttpAdapter().getInstance().get('/', serverPage(() => health.ready()));
   app.setGlobalPrefix(config.apiPrefix);
   app.useGlobalPipes(
     new ValidationPipe({

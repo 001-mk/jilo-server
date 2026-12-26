@@ -6,7 +6,7 @@ export function showUnavailable(res: Response) {
   res.status(503).type('html').send(unavailable);
 }
 
-export function serverPage(ready: () => Promise<unknown>, storefront: string): RequestHandler {
+export function serverPage(ready: () => Promise<unknown>): RequestHandler {
   return async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
@@ -14,6 +14,6 @@ export function serverPage(ready: () => Promise<unknown>, storefront: string): R
     } catch {
       return showUnavailable(res);
     }
-    res.redirect(302, storefront);
+    res.status(200).json({ status: 'ok' });
   };
 }

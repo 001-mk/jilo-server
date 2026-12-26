@@ -14,17 +14,6 @@ export default async function middleware(request: Request) {
     });
 
   try {
-    const store = new URL(process.env.WEB_APP_URL ?? '');
-    if (
-      !['http:', 'https:'].includes(store.protocol) ||
-      store.username ||
-      store.password ||
-      (store.origin === origin.origin && store.pathname === '/')
-    ) {
-      console.error('Check WEB_APP_URL: expected a separate storefront URL.');
-      return fallback();
-    }
-
     const prefix = (process.env.API_PREFIX || 'api/v1').replace(/^\/+|\/+$/g, '');
     const probe = new URL(origin.origin);
     probe.pathname = '/' + prefix + '/health/ready';
@@ -35,10 +24,8 @@ export default async function middleware(request: Request) {
     });
     if (!response.ok || (await response.json()).status !== 'ok') return fallback();
 
-    return new Response(null, {
-      status: 302,
-      headers: { Location: store.href, 'Cache-Control': 'no-store' },
-    });
+    const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
+    return new Response(request.method === 'HEAD' ? null : JSON.stringify({ status: 'ok' }), { headers });
   } catch {
     // Timeouts, invocation errors and non-JSON platform responses must not break the fallback.
     return fallback();
