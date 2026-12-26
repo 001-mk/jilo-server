@@ -86,7 +86,9 @@ SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='a-long-unique-password' bu
 bun run start:dev                  # http://localhost:4000/api/v1 , Swagger at /api/v1/docs
 ```
 
-The app itself runs on Node.js 22.12+ (Bun is used as the package manager). Other scripts: `bun run test` (unit tests), `bun run lint`, `bun run typecheck`, `bun run build`.
+Local development and Docker use Node.js 22.12+ with Bun as the package manager. Vercel runs the app on Bun 1.x so the CommonJS Throttler package can load NestJS 12 ES modules. Keep `engines.node` out of `package.json` so Vercel honors `bunVersion` in `vercel.json`.
+
+Other scripts include `bun run test` (unit tests), `bun run lint`, `bun run typecheck`, and `bun run build`.
 After changing an entity, run `bun run migration:generate`, review the generated file in `src/database/migrations/`, then commit it.
 
 `DATABASE_POOL_MAX` is per API process. The default is 5 so small managed PostgreSQL
