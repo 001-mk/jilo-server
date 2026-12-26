@@ -16,7 +16,7 @@ it('shows a temporary retry page only during an outage and redirects after recov
   await visit();
   expect(res.status).toHaveBeenCalledWith(503);
   expect(res.set).toHaveBeenCalledWith('Cache-Control', 'no-store');
-  expect(res.set).toHaveBeenCalledWith('Retry-After', '10');
+  expect(res.set).toHaveBeenCalledWith(expect.objectContaining({ 'Retry-After': '10' }));
   expect(res.send).toHaveBeenCalledWith(expect.stringContaining('Try again'));
   expect(res.send).not.toHaveBeenCalledWith(expect.stringContaining('private details'));
   expect(res.redirect).not.toHaveBeenCalled();
