@@ -23,14 +23,14 @@ const networkErrors = new Set([
 export async function createApiDataSource(options?: DataSourceOptions) {
   if (!options) throw new Error('Missing database configuration');
   const source = new DataSource(options);
+  // Vercel must be able to serve liveness before the first network connection.
+  if (process.env.VERCEL === '1') return source;
   try {
     await source.initialize();
   } catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code;
     if (isDatabaseUnavailable(error) || (code && networkErrors.has(code))) {
       logger.warn(`PostgreSQL unavailable at startup (${code ?? 'timeout'}). Serving 503 until connected.`);
-    } else if (process.env.VERCEL === '1') {
-      logger.error(`PostgreSQL initialization failed (${code ?? 'unknown'}). Check database settings. Serving 503.`);
     } else {
       throw error;
     }
@@ -41,7 +41,7 @@ export async function createApiDataSource(options?: DataSourceOptions) {
 export function databaseStartup(source: DataSource, apiPrefix: string): RequestHandler {
   const livePath = '/' + apiPrefix.replace(/^\/+|\/+$/g, '') + '/health/live';
   let ready = source.isInitialized;
-  let retryAt = Date.now() + RETRY_SECONDS * 1000;
+  let retryAt = process.env.VERCEL === '1' ? 0 : Date.now() + RETRY_SECONDS * 1000;
   let pending: Promise<void> | undefined;
 
   // TypeORM sets isInitialized before building entity metadata. Wait for the whole promise.
@@ -50,9 +50,10 @@ export function databaseStartup(source: DataSource, apiPrefix: string): RequestH
       await source.initialize();
       ready = true;
       logger.log('PostgreSQL connected. Resuming API requests.');
-    } catch {
+    } catch (error) {
       retryAt = Date.now() + RETRY_SECONDS * 1000;
-      logger.warn('PostgreSQL reconnect failed. Continuing to serve 503.');
+      const code = (error as NodeJS.ErrnoException)?.code;
+      logger.error(`PostgreSQL initialization failed (${code ?? 'unknown'}). Serving 503.`);
     }
   }
 

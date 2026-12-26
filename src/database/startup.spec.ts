@@ -1,8 +1,12 @@
 import { Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { DataSource } from 'typeorm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiDataSource, databaseStartup } from './startup.js';
+
+beforeEach(() => {
+  vi.stubEnv('VERCEL', undefined);
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -12,7 +16,6 @@ afterEach(() => {
 
 describe('database startup', () => {
   it('defers initialization on capacity errors but propagates authentication errors', async () => {
-    vi.stubEnv('VERCEL', undefined);
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     const authError = Object.assign(new Error('authentication failed'), { code: '28P01' });
     vi.spyOn(DataSource.prototype, 'initialize')
@@ -27,9 +30,19 @@ describe('database startup', () => {
     vi.stubEnv('VERCEL', '1');
     const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     const error = Object.assign(new Error('private connection details'), { code: '28P01' });
-    vi.spyOn(DataSource.prototype, 'initialize').mockRejectedValueOnce(error);
+    const initialize = vi.spyOn(DataSource.prototype, 'initialize').mockRejectedValueOnce(error);
     const source = await createApiDataSource({ type: 'postgres' });
     expect(source.isInitialized).toBe(false);
+    const middleware = databaseStartup(source, 'api/v1');
+    const next = vi.fn();
+    const res = { set: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn() };
+    const visit = (path: string) => middleware({ path, method: 'GET' } as Request, res as unknown as Response, next);
+    await visit('/api/v1/health/live');
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(initialize).not.toHaveBeenCalled();
+    await visit('/api/v1/health/ready');
+    expect(initialize).toHaveBeenCalledTimes(1);
+    expect(res.status).toHaveBeenCalledWith(503);
     expect(log).toHaveBeenCalledWith(expect.stringContaining('28P01'));
     expect(log).not.toHaveBeenCalledWith(expect.stringContaining('private connection details'));
   });
@@ -44,6 +57,7 @@ describe('database startup', () => {
   it('keeps liveness available, backs off, and shares a single retry across requests', async () => {
     vi.useFakeTimers();
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
     const initialize = vi.fn().mockRejectedValueOnce(new Error('full')).mockResolvedValue(undefined);
     const middleware = databaseStartup({ isInitialized: false, initialize } as unknown as DataSource, 'custom');

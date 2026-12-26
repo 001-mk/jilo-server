@@ -30,6 +30,8 @@ async function bootstrap() {
   } catch {
     // No .env file: rely on the real environment (containers, CI).
   }
+  const vercel = process.env.VERCEL === '1';
+  if (vercel) console.info('[Startup] Validating configuration');
   const config = configuration();
   const logger = new Logger('Bootstrap');
 
@@ -48,11 +50,13 @@ async function bootstrap() {
     );
   }
 
+  if (vercel) console.info('[Startup] Creating Nest application');
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     httpsOptions,
     rawBody: true, // needed to verify Razorpay webhook signatures
     bufferLogs: true,
   });
+  if (vercel) console.info('[Startup] Nest application created');
   app.useLogger(app.get(PinoLogger));
 
   // Slow-client (slowloris) protection; keep-alive longer than Cloudflare's idle reuse of origin connections.
@@ -127,7 +131,13 @@ async function bootstrap() {
     SwaggerModule.setup(`${config.apiPrefix}/docs`, app, document);
   }
 
-  await app.listen(config.port, '0.0.0.0');
+  if (vercel) {
+    console.info('[Startup] Starting HTTP listener');
+    await app.listen(config.port);
+    console.info('[Startup] HTTP listener ready');
+  } else {
+    await app.listen(config.port, '0.0.0.0');
+  }
   app
     .get(PinoLogger)
     .log(
@@ -135,4 +145,4 @@ async function bootstrap() {
     );
 }
 
-await bootstrap();
+void bootstrap();
