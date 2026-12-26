@@ -88,7 +88,7 @@ bun run start:dev                  # http://localhost:4000/api/v1 , Swagger at /
 
 The seed command creates a verified super admin only if there is no existing super admin and the email is unused. Rerunning it leaves existing accounts unchanged.
 
-If your local DNS resolver cannot resolve a public Neon hostname, set `NEON_CLI_DNS_FALLBACK=true` in your local `.env`. The seed and TypeORM commands then try Google Public DNS after a failed system lookup. Only the hostname is sent to the resolver. The fallback requires `sslmode=verify-full`, accepts optional `channel_binding`, and verifies TLS against the original hostname. The API uses system DNS as before.
+If your local DNS resolver cannot resolve a public Neon hostname, set `NEON_API_DNS_FALLBACK=true` in your local `.env` for the server and `NEON_CLI_DNS_FALLBACK=true` for seed and migration commands. New database connections then try Google Public DNS after a failed system lookup. Only the hostname is sent to the resolver. The fallback requires `sslmode=verify-full`, accepts optional `channel_binding`, and verifies TLS against the original hostname. Both options default to false. Restart the API after editing the settings.
 
 Use Node.js 22.12+ and Bun as the package manager. Vercel uses Node.js 22.x. Its build bundles Throttler and sanitize-html as ES modules in the deployment's installed dependencies, then checks that the app imports with Node's synchronous `require(ESM)` support disabled. Run the Vercel build in a disposable checkout because it replaces installed package entry points.
 
@@ -100,7 +100,7 @@ After changing an entity, run `bun run migration:generate`, review the generated
 
 `DATABASE_POOL_MAX` applies per API process and defaults to 5. With `VERCEL=1`, the API caps each pool at 2 and expires idle connections after 5 seconds. Other processes use a 30-second idle timeout. All pools can shrink to zero.
 
-If PostgreSQL runs out of ordinary connection slots (SQLSTATE `53300`) during startup, the API keeps serving liveness, returns HTTP 503 for readiness and API calls, and shows the retry page at `/`. Incoming requests share a single reconnect attempt after a 5-second cooldown. When ready, `GET /` returns HTTP 200 with `{"status":"ok"}` on the server domain. The root never redirects to `WEB_APP_URL`. Set that variable to the public storefront URL in production for customer links in emails and messages.
+If PostgreSQL runs out of ordinary connection slots (SQLSTATE `53300`) during startup, the API keeps serving liveness, returns HTTP 503 for readiness and API calls, and shows the retry page at `/`. Incoming requests share a single reconnect attempt after a 5-second cooldown. When ready, `GET /` displays a public server status page that refreshes every minute. Clients requesting `Accept: application/json` receive `{"status":"ok"}`. The root never redirects to `WEB_APP_URL`. Set that variable to the public storefront URL in production for customer links in emails and messages.
 
 On a small managed plan, use the provider’s pooled PostgreSQL URL for the API if available. Budget for all active instances, other clients and maintenance. Run migrations separately using a direct database connection.
 

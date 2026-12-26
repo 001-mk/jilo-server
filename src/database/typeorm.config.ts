@@ -1,3 +1,4 @@
+import { neonDnsOptions } from './neon-dns.js';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,7 +102,12 @@ export function postgresConnection(postgres: AppConfig['postgres']): { url: stri
 }
 
 /** Shared by the Nest app and the TypeORM migration CLI (data-source.ts). */
-export function typeOrmOptions(postgres: AppConfig['postgres'], serverless = false): DataSourceOptions {
+export function typeOrmOptions(
+  postgres: AppConfig['postgres'],
+  serverless = false,
+  dnsFallback = false,
+): DataSourceOptions {
+  const url = new URL(postgres.url);
   return {
     type: 'postgres',
     ...postgresConnection(postgres),
@@ -112,7 +118,8 @@ export function typeOrmOptions(postgres: AppConfig['postgres'], serverless = fal
     logging: postgres.logging ? ['query', 'error'] : ['error'],
     extra: {
       // pg uses a separate client option for SCRAM channel binding.
-      enableChannelBinding: new URL(postgres.url).searchParams.get('channel_binding') === 'require',
+      ...neonDnsOptions(url, dnsFallback),
+      enableChannelBinding: url.searchParams.get('channel_binding') === 'require',
       // Each function instance has a separate pool. Release all idle clients between bursts.
       max: serverless ? Math.min(2, postgres.poolMax) : postgres.poolMax,
       min: 0,

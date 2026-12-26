@@ -36,6 +36,7 @@ const envSchema = Joi.object({
     .default(false)
     .when('NODE_ENV', { is: isProd, then: Joi.valid(false) }),
   DATABASE_LOGGING: Joi.boolean().default(false),
+  NEON_API_DNS_FALLBACK: Joi.boolean().default(false),
   DATABASE_POOL_MAX: Joi.number().integer().min(2).max(200).default(5),
   /** Optional. Shared rate limits + cache across instances. Use rediss:// in production. */
   REDIS_URL: Joi.string()
@@ -221,6 +222,7 @@ export function configuration() {
       logging: env.DATABASE_LOGGING as boolean,
       poolMax: env.DATABASE_POOL_MAX as number,
     },
+    neonDnsFallback: env.NEON_API_DNS_FALLBACK as boolean,
     redisUrl: env.REDIS_URL as string,
     logLevel: env.LOG_LEVEL as string,
     auth: {

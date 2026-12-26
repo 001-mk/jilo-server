@@ -97,7 +97,11 @@ import { RequestsModule } from './modules/requests/requests.module.js';
       inject: [ConfigService],
       dataSourceFactory: createApiDataSource,
       useFactory: (config: ConfigService<AppConfig, true>) => ({
-        ...typeOrmOptions(config.get('postgres', { infer: true }), process.env.VERCEL === '1'),
+        ...typeOrmOptions(
+          config.get('postgres', { infer: true }),
+          process.env.VERCEL === '1',
+          config.get('neonDnsFallback', { infer: true }),
+        ),
         manualInitialization: true,
       }),
     }),

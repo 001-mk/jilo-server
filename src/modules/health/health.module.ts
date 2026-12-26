@@ -1,4 +1,6 @@
 import { Controller, Get, Module, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { AppConfig } from '../../config/configuration.js';
 import { ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -6,6 +8,7 @@ import { DataSource } from 'typeorm';
 import { Public } from '../../common/decorators.js';
 
 const PING_TIMEOUT_MS = 2000;
+const LOCAL_NEON_TIMEOUT_MS = 6000;
 
 @ApiTags('health')
 @SkipThrottle()
@@ -13,7 +16,20 @@ const PING_TIMEOUT_MS = 2000;
 export class HealthController {
   private pending?: Promise<{ status: string; postgres: string }>;
 
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  private readonly timeoutMs: number;
+
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    config: ConfigService<AppConfig, true>,
+  ) {
+    // A cold local connection may include a failed OS lookup, public DNS and a TLS handshake.
+    this.timeoutMs =
+      config.get('env', { infer: true }) === 'development' &&
+      config.get('neonDnsFallback', { infer: true }) &&
+      process.env.VERCEL !== '1'
+        ? LOCAL_NEON_TIMEOUT_MS
+        : PING_TIMEOUT_MS;
+  }
 
   /** Liveness: the process is up. */
   @Public()
@@ -22,7 +38,7 @@ export class HealthController {
     return { status: 'ok' };
   }
 
-  /** Readiness: the core store tables are available within 2 s. Used by the load balancer / container orchestrator. */
+  /** Readiness: the core store tables are available within the probe deadline. Used by the load balancer / container orchestrator. */
   @Public()
   @Get('ready')
   ready() {
@@ -43,7 +59,7 @@ export class HealthController {
              AND to_regclass('orders') IS NOT NULL AS ready
         `),
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error('timeout')), PING_TIMEOUT_MS);
+          timeout = setTimeout(() => reject(new Error('timeout')), this.timeoutMs);
         }),
       ]);
       if (!result?.ready) throw new Error('Missing store tables');
