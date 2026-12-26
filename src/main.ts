@@ -12,6 +12,8 @@ import { configuration } from './config/configuration.js';
 import { CSRF_HEADER } from './modules/auth/guards/csrf.guard.js';
 import { TRUSTED_PROXIES } from './modules/cloudflare/cloudflare-ips.js';
 import { TURNSTILE_HEADER } from './modules/cloudflare/turnstile.guard.js';
+import { HealthController } from './modules/health/health.module.js';
+import { serverPage } from './modules/health/server-page.js';
 
 // Helmet's CommonJS declarations wrap the callable ESM export in a default property.
 function unwrapDefault<T extends object>(value: T | { default: T }): T {
@@ -94,6 +96,8 @@ async function bootstrap() {
     maxAge: 600,
   });
 
+  const health = app.get(HealthController);
+  app.getHttpAdapter().getInstance().get('/', serverPage(() => health.ready(), config.webAppUrl));
   app.setGlobalPrefix(config.apiPrefix);
   app.useGlobalPipes(
     new ValidationPipe({

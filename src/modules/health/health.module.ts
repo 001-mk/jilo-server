@@ -11,6 +11,8 @@ const PING_TIMEOUT_MS = 2000;
 @SkipThrottle()
 @Controller('health')
 export class HealthController {
+  private pending?: Promise<{ status: string; postgres: string }>;
+
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   /** Liveness: the process is up. */
@@ -23,7 +25,14 @@ export class HealthController {
   /** Readiness: the database answers within 2 s. Used by the load balancer / container orchestrator. */
   @Public()
   @Get('ready')
-  async ready() {
+  ready() {
+    // Share concurrent probes so an outage cannot fill the database pool with retries.
+    return (this.pending ??= this.probe().finally(() => {
+      this.pending = undefined;
+    }));
+  }
+
+  private async probe() {
     let timeout: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
