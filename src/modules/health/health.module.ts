@@ -22,7 +22,7 @@ export class HealthController {
     return { status: 'ok' };
   }
 
-  /** Readiness: the database answers within 2 s. Used by the load balancer / container orchestrator. */
+  /** Readiness: the core store tables are available within 2 s. Used by the load balancer / container orchestrator. */
   @Public()
   @Get('ready')
   ready() {
@@ -35,12 +35,18 @@ export class HealthController {
   private async probe() {
     let timeout: NodeJS.Timeout | undefined;
     try {
-      await Promise.race([
-        this.dataSource.query('SELECT 1'),
-        new Promise((_, reject) => {
+      const [result] = await Promise.race([
+        // An empty database can accept queries before the store migrations have run.
+        this.dataSource.query<{ ready: boolean }[]>(`
+          SELECT to_regclass('users') IS NOT NULL
+             AND to_regclass('products') IS NOT NULL
+             AND to_regclass('orders') IS NOT NULL AS ready
+        `),
+        new Promise<never>((_, reject) => {
           timeout = setTimeout(() => reject(new Error('timeout')), PING_TIMEOUT_MS);
         }),
       ]);
+      if (!result?.ready) throw new Error('Missing store tables');
       return { status: 'ok', postgres: 'up' };
     } catch {
       throw new ServiceUnavailableException({ status: 'error', postgres: 'down' });

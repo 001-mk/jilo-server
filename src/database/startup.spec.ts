@@ -6,11 +6,13 @@ import { createApiDataSource, databaseStartup } from './startup.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
 describe('database startup', () => {
   it('defers initialization on capacity errors but propagates authentication errors', async () => {
+    vi.stubEnv('VERCEL', undefined);
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     const authError = Object.assign(new Error('authentication failed'), { code: '28P01' });
     vi.spyOn(DataSource.prototype, 'initialize')
@@ -19,6 +21,24 @@ describe('database startup', () => {
     const source = await createApiDataSource({ type: 'postgres' });
     expect(source.isInitialized).toBe(false);
     await expect(createApiDataSource({ type: 'postgres' })).rejects.toBe(authError);
+  });
+
+  it('serves the fallback on Vercel and logs the SQLSTATE without credential details', async () => {
+    vi.stubEnv('VERCEL', '1');
+    const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    const error = Object.assign(new Error('private connection details'), { code: '28P01' });
+    vi.spyOn(DataSource.prototype, 'initialize').mockRejectedValueOnce(error);
+    const source = await createApiDataSource({ type: 'postgres' });
+    expect(source.isInitialized).toBe(false);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('28P01'));
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('private connection details'));
+  });
+
+  it.each(['ENOTFOUND', 'ECONNREFUSED', 'EAI_AGAIN'])('keeps the outage UI available on %s', async (code) => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    vi.spyOn(DataSource.prototype, 'initialize').mockRejectedValueOnce(Object.assign(new Error('offline'), { code }));
+    const source = await createApiDataSource({ type: 'postgres' });
+    expect(source.isInitialized).toBe(false);
   });
 
   it('keeps liveness available, backs off, and shares a single retry across requests', async () => {

@@ -26,6 +26,7 @@ describe('typeOrmOptions', () => {
     expect(typeOrmOptions(postgres, true).extra).toMatchObject({
       max: 2,
       min: 0,
+      connectionTimeoutMillis: 3_000,
       idleTimeoutMillis: 5_000,
     });
   });

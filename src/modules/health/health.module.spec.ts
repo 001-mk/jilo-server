@@ -22,9 +22,15 @@ describe('HealthController', () => {
   });
 
   it('clears the deadline as soon as Postgres responds', async () => {
-    query.mockResolvedValueOnce([]);
+    query.mockResolvedValueOnce([{ ready: true }]);
     await expect(controller.ready()).resolves.toEqual({ status: 'ok', postgres: 'up' });
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('reports unavailable until the store tables exist', async () => {
+    query.mockResolvedValueOnce([{ ready: false }]).mockResolvedValueOnce([{ ready: true }]);
+    await expect(controller.ready()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(controller.ready()).resolves.toEqual({ status: 'ok', postgres: 'up' });
   });
 
   it('clears the deadline on a database error', async () => {

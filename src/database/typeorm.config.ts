@@ -116,8 +116,8 @@ export function typeOrmOptions(postgres: AppConfig['postgres'], serverless = fal
       // Each function instance has a separate pool. Release all idle clients between bursts.
       max: serverless ? Math.min(2, postgres.poolMax) : postgres.poolMax,
       min: 0,
-      // Covers a slow TLS handshake to a remote database or a short wait for a free client.
-      connectionTimeoutMillis: 15_000,
+      // Allow the serverless listener to start before the storefront probe times out.
+      connectionTimeoutMillis: serverless ? 3_000 : 15_000,
       idleTimeoutMillis: serverless ? 5_000 : 30_000,
       keepAlive: true,
       // Kill runaway queries and abandoned transactions instead of letting them hold locks.
