@@ -1,0 +1,28 @@
+# Local development services only. Ports are bound to 127.0.0.1 so they are not exposed to your network.
+#   docker compose up -d
+# Matching .env values:
+#   DATABASE_URL=postgresql://mogo:mogo_dev_password@localhost:5432/mogo
+#   REDIS_URL=redis://localhost:6379        (optional)
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: mogo
+      POSTGRES_PASSWORD: mogo_dev_password
+      POSTGRES_DB: mogo
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mogo']
+      interval: 5s
+
+  redis:
+    image: redis:8-alpine
+    command: ['redis-server', '--appendonly', 'no', '--maxmemory', '256mb', '--maxmemory-policy', 'allkeys-lru']
+    ports:
+      - '127.0.0.1:6379:6379'
+
+volumes:
+  pgdata:

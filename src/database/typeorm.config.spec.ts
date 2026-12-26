@@ -1,0 +1,24 @@
+import type { AppConfig } from '../config/configuration.js';
+import { typeOrmOptions } from './typeorm.config.js';
+
+describe('typeOrmOptions', () => {
+  it('passes bounded connection pool settings to pg', () => {
+    const postgres = {
+      url: 'postgresql://user:password@localhost:5432/mogo',
+      ssl: false,
+      sslRejectUnauthorized: true,
+      sslCaPath: '',
+      synchronize: false,
+      logging: false,
+      poolMax: 5,
+    } satisfies AppConfig['postgres'];
+
+    expect(typeOrmOptions(postgres).extra).toMatchObject({
+      max: 5,
+      min: 2,
+      connectionTimeoutMillis: 15_000,
+      idleTimeoutMillis: 30_000,
+      keepAlive: true,
+    });
+  });
+});

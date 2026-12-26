@@ -1,0 +1,40 @@
+import { Controller, Get, Module, ServiceUnavailableException } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { Public } from '../../common/decorators.js';
+
+const PING_TIMEOUT_MS = 2000;
+
+@ApiTags('health')
+@SkipThrottle()
+@Controller('health')
+export class HealthController {
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+
+  /** Liveness: the process is up. */
+  @Public()
+  @Get('live')
+  live() {
+    return { status: 'ok' };
+  }
+
+  /** Readiness: the database answers within 2 s. Used by the load balancer / container orchestrator. */
+  @Public()
+  @Get('ready')
+  async ready() {
+    try {
+      await Promise.race([
+        this.dataSource.query('SELECT 1'),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), PING_TIMEOUT_MS)),
+      ]);
+      return { status: 'ok', postgres: 'up' };
+    } catch {
+      throw new ServiceUnavailableException({ status: 'error', postgres: 'down' });
+    }
+  }
+}
+
+@Module({ controllers: [HealthController] })
+export class HealthModule {}

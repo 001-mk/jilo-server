@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light only" />
+    <meta name="supported-color-schemes" content="light" />
+    <title><%= title %></title>
+  </head>
+  <body style="margin:0; padding:0; background-color:#f4f5f7; -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%;">
+    <%# Inbox preview line, hidden in the message itself. %>
+    <div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:#f4f5f7; opacity:0;"><%= preheader %>&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;&#8203;&nbsp;</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;">
+      <tr>
+        <td align="center" style="padding:32px 12px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+            <%# Brand %>
+            <tr>
+              <td align="left" style="padding:0 4px 16px 4px; font-family:Arial, Helvetica, sans-serif;">
+                <a href="<%= homeUrl %>" style="text-decoration:none; color:#0f172a; font-size:20px; font-weight:bold;">
+                  <span style="display:inline-block; width:32px; height:32px; line-height:32px; text-align:center; border-radius:8px; background-color:#ff7900; color:#ffffff; font-size:17px; margin-right:8px;"><%= appName.charAt(0).toUpperCase() %></span><%= appName %>
+                </a>
+              </td>
+            </tr>
+            <%# Card %>
+            <tr>
+              <td style="background-color:#ffffff; border:1px solid #e5e7eb; border-radius:12px; padding:32px 28px; font-family:Arial, Helvetica, sans-serif; color:#334155; font-size:15px; line-height:24px;">
+                <h1 style="margin:0 0 16px 0; font-size:22px; line-height:30px; color:#0f172a; font-weight:bold;"><%= title %></h1>
+                <p style="margin:0 0 14px 0;"><%= greeting %></p>
+                <% paragraphs.forEach(function (paragraph) { %>
+                <p style="margin:0 0 14px 0;"><%= paragraph %></p>
+                <% }) %>
+
+                <% if (details.length) { %>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 18px 0; border:1px solid #e5e7eb; border-radius:8px; border-collapse:separate;">
+                  <% details.forEach(function (row, i) { %>
+                  <tr>
+                    <td style="padding:10px 14px; font-size:13px; color:#64748b;<% if (i > 0) { %> border-top:1px solid #f1f5f9;<% } %>"><%= row.label %></td>
+                    <td align="right" style="padding:10px 14px; font-size:14px; color:#0f172a; font-weight:bold;<% if (i > 0) { %> border-top:1px solid #f1f5f9;<% } %>"><%= row.value %></td>
+                  </tr>
+                  <% }) %>
+                </table>
+                <% } %>
+
+                <% if (actionUrl) { %>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px 0;">
+                  <tr>
+                    <td align="center" bgcolor="#ff7900" style="border-radius:8px;">
+                      <a href="<%= actionUrl %>" target="_blank" style="display:inline-block; padding:13px 26px; font-family:Arial, Helvetica, sans-serif; font-size:15px; font-weight:bold; color:#ffffff; text-decoration:none; border-radius:8px;"><%= actionLabel %></a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:0 0 14px 0; font-size:12px; line-height:18px; color:#94a3b8;">Button not working? Copy this link into your browser:<br /><a href="<%= actionUrl %>" style="color:#64748b; word-break:break-all;"><%= actionUrl %></a></p>
+                <% } %>
+
+                <% if (note) { %>
+                <p style="margin:16px 0 0 0; padding:12px 14px; background-color:#f8fafc; border-radius:8px; font-size:13px; line-height:20px; color:#64748b;"><%= note %></p>
+                <% } %>
+              </td>
+            </tr>
+            <%# Footer %>
+            <tr>
+              <td align="center" style="padding:20px 12px 0 12px; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#94a3b8;">
+                <p style="margin:0 0 6px 0;"><%= reason %></p>
+                <% if (supportEmail) { %><p style="margin:0 0 6px 0;">Questions? Write to <a href="mailto:<%= supportEmail %>" style="color:#64748b;"><%= supportEmail %></a></p><% } %>
+                <p style="margin:0;"><a href="<%= homeUrl %>" style="color:#64748b;"><%= homeLabel %></a> &nbsp;·&nbsp; &copy; <%= year %> <%= appName %></p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
