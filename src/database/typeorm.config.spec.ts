@@ -15,10 +15,15 @@ describe('typeOrmOptions', () => {
 
     expect(typeOrmOptions(postgres).extra).toMatchObject({
       max: 5,
-      min: 2,
+      min: 0,
       connectionTimeoutMillis: 15_000,
       idleTimeoutMillis: 30_000,
       keepAlive: true,
+    });
+    expect(typeOrmOptions(postgres, true).extra).toMatchObject({
+      max: 2,
+      min: 0,
+      idleTimeoutMillis: 5_000,
     });
   });
 });

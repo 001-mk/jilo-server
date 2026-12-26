@@ -6,9 +6,11 @@ import cookieParser from 'cookie-parser';
 import helmetImport from 'helmet';
 import { readFileSync } from 'node:fs';
 import { Logger as PinoLogger } from 'nestjs-pino';
+import { DataSource } from 'typeorm';
 import { AppModule } from './app.module.js';
 import { cloudflareOnly, requestId } from './common/middleware.js';
 import { configuration } from './config/configuration.js';
+import { databaseStartup } from './database/startup.js';
 import { CSRF_HEADER } from './modules/auth/guards/csrf.guard.js';
 import { TRUSTED_PROXIES } from './modules/cloudflare/cloudflare-ips.js';
 import { TURNSTILE_HEADER } from './modules/cloudflare/turnstile.guard.js';
@@ -96,6 +98,7 @@ async function bootstrap() {
     maxAge: 600,
   });
 
+  app.use(databaseStartup(app.get(DataSource), config.apiPrefix));
   const health = app.get(HealthController);
   app.getHttpAdapter().getInstance().get('/', serverPage(() => health.ready(), config.webAppUrl));
   app.setGlobalPrefix(config.apiPrefix);

@@ -101,7 +101,7 @@ export function postgresConnection(postgres: AppConfig['postgres']): { url: stri
 }
 
 /** Shared by the Nest app and the TypeORM migration CLI (data-source.ts). */
-export function typeOrmOptions(postgres: AppConfig['postgres']): DataSourceOptions {
+export function typeOrmOptions(postgres: AppConfig['postgres'], serverless = false): DataSourceOptions {
   return {
     type: 'postgres',
     ...postgresConnection(postgres),
@@ -111,15 +111,12 @@ export function typeOrmOptions(postgres: AppConfig['postgres']): DataSourceOptio
     synchronize: postgres.synchronize,
     logging: postgres.logging ? ['query', 'error'] : ['error'],
     extra: {
-      max: postgres.poolMax,
-      // Keep a couple of connections open through idle periods. Without this, the first page load
-      // after 30s of quiet has to open every connection from scratch, and a remote TLS handshake
-      // (managed Postgres) can take seconds, so parallel queries hit the connect timeout.
-      min: Math.min(2, postgres.poolMax),
+      // Each function instance has a separate pool. Release all idle clients between bursts.
+      max: serverless ? Math.min(2, postgres.poolMax) : postgres.poolMax,
+      min: 0,
       // Covers a slow TLS handshake to a remote database or a short wait for a free client.
       connectionTimeoutMillis: 15_000,
-      idleTimeoutMillis: 30_000,
-      // Stop NAT/firewalls from silently dropping the long-lived idle connections kept by `min`.
+      idleTimeoutMillis: serverless ? 5_000 : 30_000,
       keepAlive: true,
       // Kill runaway queries and abandoned transactions instead of letting them hold locks.
       statement_timeout: 15_000,

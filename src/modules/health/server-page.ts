@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express';
+import type { RequestHandler, Response } from 'express';
 
 // Keep the fallback self-contained so a database or asset outage cannot break the page.
 const unavailable = `<!doctype html>
@@ -36,19 +36,23 @@ small{display:block;color:#616978;margin-top:18px;font-size:14px}
 <small>Checking again every 10 seconds</small>
 </main></body></html>`;
 
+export function showUnavailable(res: Response) {
+  res.set('Cache-Control', 'no-store');
+  res.set('Retry-After', '10');
+  res.set(
+    'Content-Security-Policy',
+    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  );
+  res.status(503).type('html').send(unavailable);
+}
+
 export function serverPage(ready: () => Promise<unknown>, storefront: string): RequestHandler {
   return async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
       await ready();
     } catch {
-      res.set('Retry-After', '10');
-      res.set(
-        'Content-Security-Policy',
-        "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-      );
-      res.status(503).type('html').send(unavailable);
-      return;
+      return showUnavailable(res);
     }
     res.redirect(302, storefront);
   };

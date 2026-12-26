@@ -8,6 +8,7 @@ import type { IncomingMessage } from 'node:http';
 import { LoggerModule } from 'nestjs-pino';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
 import { configuration, type AppConfig } from './config/configuration.js';
+import { createApiDataSource } from './database/startup.js';
 import { typeOrmOptions } from './database/typeorm.config.js';
 import { AddressesModule } from './modules/addresses/addresses.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
@@ -94,7 +95,11 @@ import { RequestsModule } from './modules/requests/requests.module.js';
     ScheduleModule.forRoot(),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService<AppConfig, true>) => typeOrmOptions(config.get('postgres', { infer: true })),
+      dataSourceFactory: createApiDataSource,
+      useFactory: (config: ConfigService<AppConfig, true>) => ({
+        ...typeOrmOptions(config.get('postgres', { infer: true }), process.env.VERCEL === '1'),
+        manualInitialization: true,
+      }),
     }),
 
     AuditModule,

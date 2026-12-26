@@ -94,8 +94,11 @@ For integration tests, use a separate test environment with disposable PostgreSQ
 
 After changing an entity, run `bun run migration:generate`, review the generated file in `src/database/migrations/`, then commit it.
 
-`DATABASE_POOL_MAX` is per API process. The default is 5 so small managed PostgreSQL
-plans retain capacity for migrations, maintenance and additional API instances.
+`DATABASE_POOL_MAX` applies per API process and defaults to 5. With `VERCEL=1`, the API caps each pool at 2 and expires idle connections after 5 seconds. Other processes use a 30-second idle timeout. All pools can shrink to zero.
+
+If PostgreSQL runs out of ordinary connection slots (SQLSTATE `53300`) during startup, the API keeps serving liveness, returns HTTP 503 for readiness and API calls, and shows the retry page at `/`. Incoming requests share a single reconnect attempt after a 5-second cooldown. Once connected, the root redirects to `WEB_APP_URL`.
+
+On a small managed plan, use the provider’s pooled PostgreSQL URL for the API if available. Budget for all active instances, other clients and maintenance. Run migrations separately using a direct database connection.
 
 ## Security
 
