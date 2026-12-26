@@ -75,9 +75,10 @@ import { RequestsModule } from './modules/requests/requests.module.js';
             censor: '[redacted]',
           },
           autoLogging: { ignore: (req: IncomingMessage) => (req.url ?? '').includes('/health/') },
-          ...(config.get('isProduction', { infer: true })
-            ? {}
-            : { transport: { target: 'pino-pretty', options: { singleLine: true, translateTime: 'SYS:HH:MM:ss' } } }),
+          // Only interactive local development needs the dev-only pretty printer.
+          ...(config.get('env', { infer: true }) === 'development' && process.stdout.isTTY && !process.env.VERCEL
+            ? { transport: { target: 'pino-pretty', options: { singleLine: true, translateTime: 'SYS:HH:MM:ss' } } }
+            : {}),
         },
       }),
     }),
