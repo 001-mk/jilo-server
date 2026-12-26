@@ -29,7 +29,7 @@ bun-debug.log*
 
 # ---- local data / scratch ----
 tmp/
-uploads/
+/uploads/
 *.dump
 *.sql.gz
 backups/
