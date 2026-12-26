@@ -14,12 +14,15 @@ describe('typeOrmOptions', () => {
     } satisfies AppConfig['postgres'];
 
     expect(typeOrmOptions(postgres).extra).toMatchObject({
+      enableChannelBinding: false,
       max: 5,
       min: 0,
       connectionTimeoutMillis: 15_000,
       idleTimeoutMillis: 30_000,
       keepAlive: true,
     });
+    const pooled = { ...postgres, url: postgres.url + '?sslmode=require&channel_binding=require' };
+    expect(typeOrmOptions(pooled).extra).toMatchObject({ enableChannelBinding: true });
     expect(typeOrmOptions(postgres, true).extra).toMatchObject({
       max: 2,
       min: 0,

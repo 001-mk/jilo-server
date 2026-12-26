@@ -111,6 +111,8 @@ export function typeOrmOptions(postgres: AppConfig['postgres'], serverless = fal
     synchronize: postgres.synchronize,
     logging: postgres.logging ? ['query', 'error'] : ['error'],
     extra: {
+      // pg uses a separate client option for SCRAM channel binding.
+      enableChannelBinding: new URL(postgres.url).searchParams.get('channel_binding') === 'require',
       // Each function instance has a separate pool. Release all idle clients between bursts.
       max: serverless ? Math.min(2, postgres.poolMax) : postgres.poolMax,
       min: 0,
