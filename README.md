@@ -86,6 +86,10 @@ SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='a-long-unique-password' bu
 bun run start:dev                  # http://localhost:4000/api/v1 , Swagger at /api/v1/docs
 ```
 
+The seed command creates a verified super admin only if there is no existing super admin and the email is unused. Rerunning it leaves existing accounts unchanged.
+
+If your local DNS resolver cannot resolve a public Neon hostname, set `NEON_CLI_DNS_FALLBACK=true` in your local `.env`. The seed and TypeORM commands then try Google Public DNS after a failed system lookup. Only the hostname is sent to the resolver. The fallback requires `sslmode=verify-full`, accepts optional `channel_binding`, and verifies TLS against the original hostname. The API uses system DNS as before.
+
 Use Node.js 22.12+ and Bun as the package manager. Vercel uses Node.js 22.x. Its build bundles Throttler and sanitize-html as ES modules in the deployment's installed dependencies, then checks that the app imports with Node's synchronous `require(ESM)` support disabled. Run the Vercel build in a disposable checkout because it replaces installed package entry points.
 
 Run `bun run check` for type checking, linting, unit tests and a production build.

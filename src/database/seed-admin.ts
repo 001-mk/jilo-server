@@ -21,8 +21,10 @@ await dataSource.initialize();
 try {
   const users = dataSource.getRepository(User);
   const normalized = normalizeEmail(email);
-  if (await users.exists({ where: { email: normalized } })) {
-    console.log(`User ${normalized} already exists; nothing to do.`);
+  if (await users.exists({ where: { role: Role.SUPER_ADMIN }, withDeleted: true })) {
+    console.log('A super admin already exists. No changes made.');
+  } else if (await users.exists({ where: { email: normalized }, withDeleted: true })) {
+    console.log('The configured email already exists. No changes made.');
   } else {
     await users.insert({
       email: normalized,
@@ -38,7 +40,7 @@ try {
       emailVerifiedAt: new Date(),
       passwordChangedAt: new Date(),
     });
-    console.log(`Super admin ${normalized} created.`);
+    console.log('Super admin created.');
   }
 } finally {
   await dataSource.destroy();
