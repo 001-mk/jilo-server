@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "bunVersion": "1.x"
+  "buildCommand": "bun run build && bun scripts/vercel-build.mjs && node --no-experimental-require-module --input-type=module -e \"import './dist/app.module.js'\""
 }

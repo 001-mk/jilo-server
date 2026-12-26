@@ -86,7 +86,7 @@ SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='a-long-unique-password' bu
 bun run start:dev                  # http://localhost:4000/api/v1 , Swagger at /api/v1/docs
 ```
 
-Local development and Docker use Node.js 22.12+ with Bun as the package manager. Vercel runs the app on Bun 1.x so the CommonJS Throttler package can load NestJS 12 ES modules. Keep `engines.node` out of `package.json` so Vercel honors `bunVersion` in `vercel.json`.
+Use Node.js 22.12+ and Bun as the package manager. Vercel uses Node.js 22.x. Its build bundles Throttler and sanitize-html as ES modules in the deployment's installed dependencies, then checks that the app imports with Node's synchronous `require(ESM)` support disabled. Run the Vercel build in a disposable checkout because it replaces installed package entry points.
 
 Other scripts include `bun run test` (unit tests), `bun run lint`, `bun run typecheck`, and `bun run build`.
 After changing an entity, run `bun run migration:generate`, review the generated file in `src/database/migrations/`, then commit it.
