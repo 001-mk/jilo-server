@@ -88,7 +88,10 @@ bun run start:dev                  # http://localhost:4000/api/v1 , Swagger at /
 
 Use Node.js 22.12+ and Bun as the package manager. Vercel uses Node.js 22.x. Its build bundles Throttler and sanitize-html as ES modules in the deployment's installed dependencies, then checks that the app imports with Node's synchronous `require(ESM)` support disabled. Run the Vercel build in a disposable checkout because it replaces installed package entry points.
 
-Other scripts include `bun run test` (unit tests), `bun run lint`, `bun run typecheck`, and `bun run build`.
+Run `bun run check` for type checking, linting, unit tests and a production build.
+
+For integration tests, use a separate test environment with disposable PostgreSQL and Redis instances. Set `DATABASE_URL` and `REDIS_URL` there, run `bun run migration:run`, then `bun run test:e2e`. The suite writes test records, uses a fake Razorpay service and generates temporary push keys. It rebuilds the app first because Nest needs compiled decorator metadata.
+
 After changing an entity, run `bun run migration:generate`, review the generated file in `src/database/migrations/`, then commit it.
 
 `DATABASE_POOL_MAX` is per API process. The default is 5 so small managed PostgreSQL

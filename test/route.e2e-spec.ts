@@ -4,7 +4,7 @@
  * hold until delivery + return window, ledger offset, item-return reversal, failed reversal → recovery
  * from the next transfer, cancellation reversal, transfer webhooks.
  *
- *   DATABASE_URL=… REDIS_URL=… ROUTE_ENABLED=true npx vitest run --config vitest.config.e2e.ts
+ *   DATABASE_URL=… REDIS_URL=… bun run test:e2e
  */
 import { Test } from '@nestjs/testing';
 import type { INestApplicationContext } from '@nestjs/common';
@@ -13,7 +13,8 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { generateVAPIDKeys } from 'web-push';
 import { Role, VendorStatus } from '../src/common/enums.js';
 import type { AuthUser, VendorContext } from '../src/common/types.js';
 
@@ -189,8 +190,11 @@ describe('Razorpay Route', () => {
   };
 
   beforeAll(async () => {
-    process.env.ROUTE_ENABLED = 'true';
-    process.env.TAX_WITHHOLDING_ENABLED = 'true';
+    const keys = generateVAPIDKeys();
+    vi.stubEnv('VAPID_PUBLIC_KEY', keys.publicKey);
+    vi.stubEnv('VAPID_PRIVATE_KEY', keys.privateKey);
+    vi.stubEnv('ROUTE_ENABLED', 'true');
+    vi.stubEnv('TAX_WITHHOLDING_ENABLED', 'true');
     ({ AppModule } = await dist<typeof import('../src/app.module.js')>('app.module'));
     ({ AddressesService } = await dist<typeof import('../src/modules/addresses/addresses.service.js')>(
       'modules/addresses/addresses.service',
@@ -308,6 +312,7 @@ describe('Razorpay Route', () => {
   }, 60_000);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     await app?.close();
   });
 
@@ -679,8 +684,8 @@ describe('Razorpay Route', () => {
 
   it('push subscriptions: stored per browser, capped at 10 per account, moved on re-subscribe, removed on unsubscribe', async () => {
     const push = app.get(PushService);
-    expect(push.publicKey).toBeTruthy(); // the scratch settings include throwaway VAPID keys
-    const sub = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${n}`, keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } });
+    expect(push.publicKey).toBeTruthy();
+    const sub = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/e2e-${customer.id}-${n}`, keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } });
     for (let n = 0; n < 11; n++) await push.subscribe(customer.id, sub(n), 'e2e');
     const mine = async (id: string) => ((await db.query(`SELECT endpoint FROM push_subscriptions WHERE "userId" = $1 ORDER BY endpoint`, [id])) as { endpoint: string }[]).map((r) => r.endpoint);
     expect(await mine(customer.id)).toHaveLength(10);
@@ -691,7 +696,9 @@ describe('Razorpay Route', () => {
     expect(await mine(customer.id)).toHaveLength(9);
 
     await push.unsubscribe(admin.id, sub(5).endpoint);
-    await db.query(`DELETE FROM push_subscriptions WHERE endpoint LIKE 'https://fcm.googleapis.com/fcm/send/e2e-%'`);
     expect(await mine(admin.id)).toEqual([]);
+    await Promise.all(Array.from({ length: 15 }, (_, i) => push.subscribe(customer.id, sub(i + 11))));
+    expect(await mine(customer.id)).toHaveLength(10);
+    await db.query(`DELETE FROM push_subscriptions WHERE "userId" = $1`, [customer.id]);
   });
 });

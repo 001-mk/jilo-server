@@ -1,5 +1,5 @@
 # ---- build ----
-FROM node:24-slim AS build
+FROM node:22-slim AS build
 RUN npm install -g bun@1.3.14
 WORKDIR /app
 COPY package.json bun.lock ./
@@ -11,7 +11,7 @@ RUN bun run build \
   && bun install --frozen-lockfile --production
 
 # ---- runtime ----
-FROM node:24-slim
+FROM node:22-slim
 ENV NODE_ENV=production
 # PostgreSQL 18 client tools (pg_dump / pg_restore) for the independent backups (dist/database/backup.js).
 # From the official PostgreSQL apt repository: a client must be the same or newer major version than the server.
@@ -35,5 +35,5 @@ USER node
 EXPOSE 4000
 # Liveness over plain HTTP; if you terminate TLS in-process (TLS_CERT_PATH), point this at https.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/api/v1/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4000)+'/'+(process.env.API_PREFIX||'api/v1').replace(/^\/+|\/+$/g,'')+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "dist/main.js"]

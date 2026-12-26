@@ -1,5 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiGovernance, costMicros, FEATURE_DEFAULTS } from './ai-governance.js';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const govWith = (features: object | null, monthMicros = 0) => {
   const query = vi.fn(async (sql: string) => {
@@ -49,10 +54,11 @@ describe('AiGovernance.blockedReason', () => {
   });
 
   it('logging failures never throw', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     const query = vi.fn().mockRejectedValue(new Error('db down'));
     const gov = new AiGovernance({ query } as never);
     expect(() => gov.record({ feature: 'aiSearch', model: 'claude-opus-5-5', status: 'ok' })).not.toThrow();
-    await new Promise((r) => setTimeout(r, 0));
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledExactlyOnceWith('Could not record AI usage: db down'));
   });
 });
 

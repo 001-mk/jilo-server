@@ -238,7 +238,8 @@ export class ExportsService {
       for (const r of rows) {
         const token = r.__token;
         delete r.__token;
-        r['Unsubscribe link'] = token ? `${this.webAppUrl}/newsletter/unsubscribe/?token=${String(token)}` : '';
+        r['Unsubscribe link'] =
+          typeof token === 'string' && token ? `${this.webAppUrl}/newsletter/unsubscribe/?token=${encodeURIComponent(token)}` : '';
       }
     const headers = rows.length ? Object.keys(rows[0]!) : ['No rows for this period'];
     const lines = [headers.map(cell).join(','), ...rows.map((r) => headers.map((h) => cell(r[h])).join(','))];

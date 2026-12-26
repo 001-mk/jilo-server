@@ -24,14 +24,19 @@ export class HealthController {
   @Public()
   @Get('ready')
   async ready() {
+    let timeout: NodeJS.Timeout | undefined;
     try {
       await Promise.race([
         this.dataSource.query('SELECT 1'),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), PING_TIMEOUT_MS)),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error('timeout')), PING_TIMEOUT_MS);
+        }),
       ]);
       return { status: 'ok', postgres: 'up' };
     } catch {
       throw new ServiceUnavailableException({ status: 'error', postgres: 'down' });
+    } finally {
+      clearTimeout(timeout);
     }
   }
 }

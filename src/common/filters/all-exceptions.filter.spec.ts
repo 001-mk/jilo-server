@@ -1,12 +1,19 @@
-import { describe, expect, it, vi } from 'vitest';
+import { Logger } from '@nestjs/common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { QueryFailedError } from 'typeorm';
 import { AllExceptionsFilter, isDatabaseUnavailable } from './all-exceptions.filter.js';
 
-function run(exception: unknown) {
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+function run(exception: Error) {
+  const log = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
   const res = { headersSent: false, status: vi.fn().mockReturnThis(), json: vi.fn(), setHeader: vi.fn() };
   const req = { method: 'GET', originalUrl: '/x', requestId: 'rid' };
   const host = { switchToHttp: () => ({ getResponse: () => res, getRequest: () => req }) };
   new AllExceptionsFilter().catch(exception, host as never);
+  expect(log).toHaveBeenCalledExactlyOnceWith(`GET /x [rid] ${exception.message}`, exception.stack);
   return res;
 }
 

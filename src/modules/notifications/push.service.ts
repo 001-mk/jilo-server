@@ -62,14 +62,13 @@ export class PushService {
          "userAgent" = EXCLUDED."userAgent", failures = 0`,
       [userId, sub.endpoint, sub.keys.p256dh, sub.keys.auth, userAgent?.slice(0, 300) ?? null],
     );
-    const [{ count }] = (await this.dataSource.query(`SELECT COUNT(*)::int AS count FROM push_subscriptions WHERE "userId" = $1`, [userId])) as { count: number }[];
-    if (count > 10) {
-      // At most 10 browsers per account: drop the oldest.
-      await this.dataSource.query(
-        `DELETE FROM push_subscriptions WHERE id IN (SELECT id FROM push_subscriptions WHERE "userId" = $1 ORDER BY "createdAt" ASC LIMIT $2)`,
-        [userId, count - 10],
-      );
-    }
+    // Select excess devices at deletion time so concurrent subscriptions cannot over-prune.
+    await this.dataSource.query(
+      `DELETE FROM push_subscriptions WHERE "userId" = $1 AND id IN (
+         SELECT id FROM push_subscriptions WHERE "userId" = $1 ORDER BY "createdAt" DESC, id DESC OFFSET 10
+       )`,
+      [userId],
+    );
     return { enabled: true };
   }
 
