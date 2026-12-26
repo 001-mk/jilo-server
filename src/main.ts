@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
+import helmetImport from 'helmet';
 import { readFileSync } from 'node:fs';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
@@ -12,6 +12,13 @@ import { configuration } from './config/configuration.js';
 import { CSRF_HEADER } from './modules/auth/guards/csrf.guard.js';
 import { TRUSTED_PROXIES } from './modules/cloudflare/cloudflare-ips.js';
 import { TURNSTILE_HEADER } from './modules/cloudflare/turnstile.guard.js';
+
+// Helmet's CommonJS declarations wrap the callable ESM export in a default property.
+function unwrapDefault<T extends object>(value: T | { default: T }): T {
+  return 'default' in value ? value.default : value;
+}
+
+const helmet = unwrapDefault(helmetImport);
 
 async function bootstrap() {
   try {
