@@ -1,3 +1,4 @@
+import { checkDepartment, checkServiceVariants, isService, filterDepartment, GOODS_ONLY } from './departments.js';
 import { CatalogRequestsService, CatalogRulesService } from './master-catalog.js';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -162,6 +163,8 @@ export class ProductsService {
 
   async publicList(query: ProductQueryDto) {
     const qb = this.storefront();
+    const scoped = query.categoryId || query.ids?.length || query.vendorId || query.search;
+    filterDepartment(qb, query.department ?? (scoped ? undefined : 'products'));
     if (query.categoryId)
       qb.andWhere('p.categoryId IN (:...cats)', { cats: await this.categories.withChildren(query.categoryId) });
     if (query.vendorId) qb.andWhere('p.vendorId = :vendorId', { vendorId: query.vendorId });
@@ -302,13 +305,13 @@ export class ProductsService {
               COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
               COUNT(*) FILTER (WHERE status = 'archived')::int AS archived,
               MIN("updatedAt") FILTER (WHERE status = 'pending_review') AS "oldestPendingAt",
-              COUNT(*) FILTER (WHERE status = 'active' AND NOT ${HAS_STOCK})::int AS "outOfStock",
-              COUNT(*) FILTER (WHERE status = 'active' AND ${HAS_STOCK} AND ${RUNNING_LOW})::int AS "lowStock",
+              COUNT(*) FILTER (WHERE status = 'active' AND ${GOODS_ONLY} AND NOT ${HAS_STOCK})::int AS "outOfStock",
+              COUNT(*) FILTER (WHERE status = 'active' AND ${GOODS_ONLY} AND ${HAS_STOCK} AND ${RUNNING_LOW})::int AS "lowStock",
               COUNT(*) FILTER (WHERE status = 'active' AND "isFeatured")::int AS featured,
               COUNT(*) FILTER (WHERE status = 'active' AND "isNewArrival")::int AS "newArrival",
               COUNT(*) FILTER (WHERE status = 'active' AND "isPopular")::int AS popular,
               COUNT(*) FILTER (WHERE status = 'active' AND "isBestDeal")::int AS "bestDeal",
-              COUNT(*) FILTER (WHERE status = 'active' AND "soldCount" = 0)::int AS "neverSold",
+              COUNT(*) FILTER (WHERE status = 'active' AND ${GOODS_ONLY} AND "soldCount" = 0)::int AS "neverSold",
               COUNT(DISTINCT "vendorId") FILTER (WHERE status = 'active')::int AS "liveStores",
               COALESCE(SUM("soldCount"), 0)::int AS "unitsSold"
          FROM products p WHERE ($1::uuid IS NULL OR p."vendorId" = $1)`,
@@ -338,6 +341,8 @@ export class ProductsService {
 
   /** Filters and sort shared by the vendor and admin product lists. */
   private async applyManageFilters(qb: SelectQueryBuilder<Product>, query: ManageProductQueryDto): Promise<void> {
+    filterDepartment(qb, query.stock ? 'products' : query.department);
+    if (query.stock && query.department) filterDepartment(qb, query.department);
     if (query.status) qb.andWhere('p.status = :status', { status: query.status });
     if (query.vendorId) qb.andWhere('p.vendorId = :vendorId', { vendorId: query.vendorId });
     if (query.categoryId)
@@ -372,6 +377,8 @@ export class ProductsService {
     this.storage.assertOwnUrls((dto.images ?? []).map((i) => i.url));
     await this.catalogRules.assertTaxRate(dto.taxRate);
     const specs = cleanSpecs(dto.specs);
+    checkDepartment(specs);
+    checkServiceVariants(specs, dto.variants);
     const requestIds = dto.catalogRequestIds ?? [];
     await this.catalogRules.assertRequestsLinkable(vendor.id, requestIds);
     let brand = await this.catalogRules.resolveBrand(vendor, dto);
@@ -438,7 +445,11 @@ export class ProductsService {
       changes.brandId = b.brandId;
       changes.brand = b.brand;
     }
-    if (dto.specs !== undefined) changes.specs = cleanSpecs(dto.specs);
+    if (dto.specs !== undefined) {
+      changes.specs = cleanSpecs(dto.specs);
+      checkDepartment(changes.specs, product.specs);
+    }
+    checkServiceVariants(changes.specs ?? product.specs, dto.variants);
     if (dto.name !== undefined) changes.name = dto.name;
     if (dto.description !== undefined) changes.description = dto.description;
     if (dto.shortDescription !== undefined) changes.shortDescription = dto.shortDescription;
@@ -514,7 +525,10 @@ export class ProductsService {
       await tagStockChanges(manager, { reason: 'bulk', actorId: (req.user as { id?: string } | undefined)?.id });
       const variants = await manager.find(ProductVariant, {
         where: { vendorId: vendor.id, sku: In([...bySku.keys()]) },
+        relations: { product: true },
       });
+      if (variants.some((v) => isService(v.product.specs)))
+        throw new BadRequestException('Remove services from the price and stock sheet');
       const found = new Set(variants.map((v) => v.sku));
       // Validate every row first: nothing is written unless the whole sheet is valid.
       const planned = variants.map((v) => {
@@ -604,6 +618,7 @@ export class ProductsService {
 
   async updateStock(vendor: VendorContext, id: string, dto: UpdateStockDto) {
     const product = await this.vendorGet(vendor, id);
+    if (isService(product.specs)) throw new BadRequestException('Services do not carry stock');
     await this.dataSource.transaction(async (manager) => {
       await tagStockChanges(manager, { reason: 'adjust' });
       for (const item of dto.items) {
@@ -626,6 +641,7 @@ export class ProductsService {
       .innerJoin('variant.product', 'p')
       .select(['variant.id', 'variant.sku', 'variant.title', 'variant.stock', 'p.id', 'p.name', 'p.slug'])
       .where('variant.vendorId = :vendorId', { vendorId })
+      .andWhere(GOODS_ONLY)
       .andWhere('variant.isActive = true AND variant.stock <= :threshold', { threshold })
       .andWhere('p.status = :active', { active: ProductStatus.ACTIVE })
       .orderBy('variant.stock', 'ASC')
@@ -702,6 +718,7 @@ export class ProductsService {
       .innerJoinAndSelect('p.vendor', 'v', 'v.status = :approved', { approved: VendorStatus.APPROVED })
       .where('variant.id IN (:...ids)', { ids })
       .andWhere('variant.isActive = true')
+      .andWhere(GOODS_ONLY)
       // A store on holiday keeps its listings visible but takes no orders.
       .andWhere('(v.holidayUntil IS NULL OR v.holidayUntil < now())')
       .getMany();

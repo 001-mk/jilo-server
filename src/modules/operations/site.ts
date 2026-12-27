@@ -398,7 +398,14 @@ export class SiteService {
   async unsubscribe(token: string) {
     if (!/^[a-f0-9]{48}$/.test(token)) throw new BadRequestException('Invalid link');
     await this.dataSource.query(
-      `UPDATE newsletter_subscribers SET status = 'unsubscribed', "unsubscribedAt" = now() WHERE token = $1`,
+      `WITH target AS (
+         SELECT email FROM newsletter_subscribers WHERE token = $1
+         UNION SELECT email FROM viewed_deal_preferences WHERE token = $1
+       ), revoked AS (
+         DELETE FROM viewed_deal_preferences WHERE email IN (SELECT email FROM target)
+       )
+       UPDATE newsletter_subscribers SET status = 'unsubscribed', "unsubscribedAt" = now()
+       WHERE email IN (SELECT email FROM target)`,
       [token],
     );
     return { ok: true };

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
@@ -190,7 +191,23 @@ export class CollectionPageDto {
   spotlight?: boolean;
 }
 
+export class CategoryPageDto extends CollectionPageDto {
+  @ApiProperty({ description: 'Category UUID, directory, or department key' })
+  @IsString()
+  @Matches(/^(directory|department:[a-z-]{1,60}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/)
+  key: string;
+}
+
 export class CollectionsSettingsDto {
+  @ApiPropertyOptional({ type: [CategoryPageDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique((page: CategoryPageDto) => page?.key)
+  @ValidateNested({ each: true })
+  @Type(() => CategoryPageDto)
+  categoryPages?: CategoryPageDto[];
+
+
   @ApiProperty({ type: CollectionPageDto })
   @ValidateNested()
   @Type(() => CollectionPageDto)

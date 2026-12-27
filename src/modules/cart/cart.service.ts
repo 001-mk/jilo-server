@@ -156,6 +156,7 @@ export class CartService {
               slug: product.slug,
               imageUrl: product.images[0]?.url ?? null,
               minPrice: product.minPrice,
+              ...(product.specs?.market_department ? { specs: product.specs } : {}),
               vendor: { id: product.vendor.id, storeName: product.vendor.storeName, slug: product.vendor.slug },
             }
           : null,

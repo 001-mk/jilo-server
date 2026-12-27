@@ -62,6 +62,7 @@
             <tr>
               <td align="center" style="padding:20px 12px 0 12px; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; color:#94a3b8;">
                 <p style="margin:0 0 6px 0;"><%= reason %></p>
+                <% if (unsubscribeUrl) { %><p><a href="<%= unsubscribeUrl %>" style="color:#475569;">Unsubscribe from offers</a></p><% } %>
                 <% if (supportEmail) { %><p style="margin:0 0 6px 0;">Questions? Write to <a href="mailto:<%= supportEmail %>" style="color:#64748b;"><%= supportEmail %></a></p><% } %>
                 <p style="margin:0;"><a href="<%= homeUrl %>" style="color:#64748b;"><%= homeLabel %></a> &nbsp;·&nbsp; &copy; <%= year %> <%= appName %></p>
               </td>

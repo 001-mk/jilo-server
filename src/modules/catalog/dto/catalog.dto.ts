@@ -1,3 +1,4 @@
+import { DEPARTMENT_FILTERS } from '../departments.js';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -302,6 +303,7 @@ export const PRODUCT_SORTS = [
 ] as const;
 
 export class ProductQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: DEPARTMENT_FILTERS }) @IsOptional() @IsIn(DEPARTMENT_FILTERS) department?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() categoryId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() vendorId?: string;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) minPrice?: number;
@@ -367,6 +369,7 @@ export const STOCK_FILTERS = ['out', 'low'] as const;
 export const PRODUCT_FLAGS = ['featured', 'new_arrival', 'popular', 'best_deal'] as const;
 
 export class ManageProductQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: DEPARTMENT_FILTERS }) @IsOptional() @IsIn(DEPARTMENT_FILTERS) department?: string;
   @ApiPropertyOptional({ enum: ProductStatus }) @IsOptional() @IsEnum(ProductStatus) status?: ProductStatus;
   @ApiPropertyOptional() @IsOptional() @IsUUID() vendorId?: string;
   @ApiPropertyOptional({ description: 'Includes sub-categories' }) @IsOptional() @IsUUID() categoryId?: string;

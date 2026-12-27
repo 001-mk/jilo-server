@@ -59,6 +59,7 @@ export interface GenericMail {
   details?: { label: string; value: string }[];
   /** Small print under the button (security notes, expiry). */
   note?: string;
+  unsubscribeUrl?: string;
   /** Decides the footer and "home" link: shop for customers, Seller Hub / admin panel for the rest. */
   audience?: Audience;
 }
@@ -267,6 +268,22 @@ export class MailService implements OnApplicationShutdown {
   }
 
   sendGeneric(to: string | string[], subject: string, mail: GenericMail, idempotencyKey?: string): void {
+    this.dispatch(this.prepareGeneric(to, subject, mail, idempotencyKey));
+  }
+
+  /** The deal worker must know whether the provider accepted the request. */
+  sendDeal(to: string, mail: GenericMail, key: string): Promise<void> {
+    const run = this.queue.then(() => this.send(this.prepareGeneric(to, mail.title, mail, key)));
+    this.queue = run.catch((err: Error) => recordIntegrationFailure('email', 'deal', err));
+    return run;
+  }
+
+  private prepareGeneric(
+    to: string | string[],
+    subject: string,
+    mail: GenericMail,
+    idempotencyKey?: string,
+  ): OutgoingMail {
     const audience = mail.audience ?? 'customer';
     const data = {
       appName: this.appName,
@@ -282,22 +299,24 @@ export class MailService implements OnApplicationShutdown {
       homeLabel:
         audience === 'customer' ? `Visit ${this.appName}` : audience === 'seller' ? 'Seller Hub' : 'Admin panel',
       supportEmail: this.settings.replyTo || this.settings.fromAddress,
-      reason:
-        audience === 'customer'
+      unsubscribeUrl: mail.unsubscribeUrl ?? '',
+      reason: mail.unsubscribeUrl
+        ? 'You opted in to email offers for recently viewed products.'
+        : audience === 'customer'
           ? `You are receiving this email because you have an account on ${this.appName}.`
           : audience === 'seller'
             ? `You are receiving this email because you sell on ${this.appName}.`
             : `Staff notification from ${this.appName}.`,
       year: new Date().getFullYear(),
     };
-    this.dispatch({
+    return {
       to: Array.isArray(to) ? to : [to],
       subject,
       template: 'generic',
       data,
       text: plainText(data),
       idempotencyKey,
-    });
+    };
   }
 
   /** Waits (briefly) for queued emails so a deploy does not drop them. */
@@ -410,6 +429,7 @@ function plainText(d: {
   details: { label: string; value: string }[];
   note: string;
   reason: string;
+  unsubscribeUrl: string;
   supportEmail: string;
 }): string {
   return [
@@ -424,6 +444,7 @@ function plainText(d: {
     '—',
     d.appName,
     d.reason,
+    ...(d.unsubscribeUrl ? ['Unsubscribe from offers ' + d.unsubscribeUrl] : []),
     ...(d.supportEmail ? [`Questions? ${d.supportEmail}`] : []),
   ].join('\n');
 }

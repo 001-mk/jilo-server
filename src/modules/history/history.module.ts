@@ -15,11 +15,12 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { LessThan, Repository } from 'typeorm';
+import { LessThan, MoreThan, Repository } from 'typeorm';
 import { CurrentUser } from '../../common/decorators.js';
 import type { AuthUser } from '../../common/types.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { ProductsService } from '../catalog/products.service.js';
+import { DealAlerts, DealAlertsController } from './deal-alerts.js';
 import { BrowsingHistory } from './browsing-history.entity.js';
 
 const RETENTION_DAYS = 90;
@@ -35,7 +36,11 @@ export class HistoryService {
   ) {}
 
   async list(userId: string) {
-    const entries = await this.history.find({ where: { userId }, order: { viewedAt: 'DESC' }, take: MAX_ENTRIES });
+    const entries = await this.history.find({
+      where: { userId, viewedAt: MoreThan(new Date(Date.now() - RETENTION_DAYS * 86_400_000)) },
+      order: { viewedAt: 'DESC' },
+      take: MAX_ENTRIES,
+    });
     const products = await this.products.findSellableProducts(entries.map((e) => e.productId));
     return entries
       .filter((e) => products.has(e.productId))
@@ -43,11 +48,13 @@ export class HistoryService {
         const p = products.get(e.productId)!;
         return {
           productId: e.productId,
+          vendorId: p.vendorId,
           viewedAt: e.viewedAt,
           name: p.name,
           slug: p.slug,
           imageUrl: p.images[0]?.url ?? null,
           minPrice: p.minPrice,
+          ...(p.specs?.market_department ? { specs: p.specs } : {}),
         };
       });
   }
@@ -65,6 +72,7 @@ export class HistoryService {
   async purgeOld(): Promise<void> {
     const cutoff = new Date(Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000);
     const { affected } = await this.history.delete({ viewedAt: LessThan(cutoff) });
+    await this.history.query('DELETE FROM viewed_deal_receipts WHERE "sentAt" < $1', [cutoff]);
     if (affected) this.logger.log(`Purged ${affected} browsing history rows`);
   }
 }
@@ -95,7 +103,7 @@ export class HistoryController {
 
 @Module({
   imports: [TypeOrmModule.forFeature([BrowsingHistory]), CatalogModule],
-  controllers: [HistoryController],
-  providers: [HistoryService],
+  controllers: [HistoryController, DealAlertsController],
+  providers: [HistoryService, DealAlerts],
 })
 export class HistoryModule {}

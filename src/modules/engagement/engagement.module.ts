@@ -4,6 +4,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { AppConfig } from '../../config/configuration.js';
+import { GOODS_ONLY } from '../catalog/departments.js';
 import { LOW_STOCK } from '../catalog/products.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { NotificationsService } from '../notifications/notifications.module.js';
@@ -37,7 +38,7 @@ export class EngagementService {
               COUNT(*) FILTER (WHERE pv.stock = 0)::int AS out,
               COUNT(*) FILTER (WHERE pv.stock > 0 AND pv.stock <= $1)::int AS low
          FROM product_variants pv JOIN products p ON p.id = pv."productId"
-        WHERE p.status = 'active' AND pv."isActive" AND pv.stock <= $1
+        WHERE p.status = 'active' AND pv."isActive" AND pv.stock <= $1 AND ${GOODS_ONLY}
         GROUP BY p."vendorId"`,
       [LOW_STOCK],
     )) as { vendorId: string; out: number; low: number }[];
